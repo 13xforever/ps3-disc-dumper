@@ -155,7 +155,7 @@ public partial class MainWindow
                     && spd == $"/dev/r{bsdName}")
                 {
                     Log.Debug("Cancelling dump operation");
-                    vm.Cts.Cancel();
+                    vm.CancelCurrentOperation();
                     vm.ResetViewModelCommand.Execute(null);
                 }
             }, DispatcherPriority.Background);

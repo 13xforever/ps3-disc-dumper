@@ -128,9 +128,11 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
 #pragma warning restore CS4014 // Because this call is not awaited, execution of the current method continues before the call is completed
 
     [RelayCommand]
-    private void CancelDump()
+    private void CancelDump() => CancelCurrentOperation();
+
+    internal void CancelCurrentOperation()
     {
-        Cts.Cancel();
+        try { Cts.Cancel(); } catch (ObjectDisposedException) { }
     }
     
     private async Task ScanDiscsAsync()
@@ -282,22 +284,30 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
             return;
         }
 
-        StepTitle = "Dumping the disc";
-        StepSubtitle = "Decrypting and copying the data…";
-        ProgressInfo = analyzingMessages[0];
-        LastOperationSuccess = true;
-        LastOperationWarning = false;
-        LastOperationNotification = false;
-        LearnMoreLink = "";
-        DumpingInProgress = true;
-        CanEditSettings = false;
-        EnableTaskbarProgress();
-        await Task.Yield();
-        
+        if (!scanLock.Wait(0))
+        {
+            Log.Debug("Another disc scan or dump is already in progress, ignoring call");
+            return;
+        }
+
+        var dumper = Dumper;
+        var dumpCts = Cts;
+        var threadCts = new CancellationTokenSource();
+        var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(threadCts.Token, dumpCts.Token);
         try
         {
-            var threadCts = new CancellationTokenSource();
-            var combinedToken = CancellationTokenSource.CreateLinkedTokenSource(threadCts.Token, Cts.Token);
+            StepTitle = "Dumping the disc";
+            StepSubtitle = "Decrypting and copying the data…";
+            ProgressInfo = analyzingMessages[0];
+            LastOperationSuccess = true;
+            LastOperationWarning = false;
+            LastOperationNotification = false;
+            LearnMoreLink = "";
+            DumpingInProgress = true;
+            CanEditSettings = false;
+            EnableTaskbarProgress();
+            await Task.Yield();
+
             var monitor = new Thread(() =>
             {
                 try
@@ -308,15 +318,15 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
                     var cnt = 0;
                     do
                     {
-                        if (Dumper.TotalSectors > 0 && Dumper.TotalFileSectors > 0 && !Cts.IsCancellationRequested)
+                        if (dumper.TotalSectors > 0 && dumper.TotalFileSectors > 0 && !linkedCts.IsCancellationRequested)
                         {
                             //Progress = (int)(dumper.CurrentSector * 10000L / dumper.TotalSectors);
                             //ProgressInfo = $"Sector data {(dumper.CurrentSector * dumper.SectorSize).AsStorageUnit()} of {(dumper.TotalSectors * dumper.SectorSize).AsStorageUnit()} / File {dumper.CurrentFileNumber} of {dumper.TotalFileCount}";
                             Dispatcher.UIThread.Post(() =>
                             {
-                                var sectorSize = Dumper.DiscKeyInfo.SectorSize;
-                                Progress = (int)((Dumper.ProcessedSectors + Dumper.CurrentFileSector) * 10000L / Dumper.TotalFileSectors);
-                                ProgressInfo = $"Sector data {(Dumper.CurrentSector * sectorSize).AsStorageUnit()} of {(Dumper.TotalSectors * sectorSize).AsStorageUnit()} / File {Dumper.CurrentFileNumber} of {Dumper.DiscInfo.TotalFileCount}";
+                                var sectorSize = dumper.DiscKeyInfo.SectorSize;
+                                Progress = (int)((dumper.ProcessedSectors + dumper.CurrentFileSector) * 10000L / dumper.TotalFileSectors);
+                                ProgressInfo = $"Sector data {(dumper.CurrentSector * sectorSize).AsStorageUnit()} of {(dumper.TotalSectors * sectorSize).AsStorageUnit()} / File {dumper.CurrentFileNumber} of {dumper.DiscInfo.TotalFileCount}";
                             });
                         }
                         else
@@ -329,17 +339,27 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
                             if (cnt % 600 is 0)
                                 curAnalysisMsgIdx = (curAnalysisMsgIdx + 1) % analyzingMessages.Length;
                         }
-                        Task.Delay(100, combinedToken.Token).GetAwaiter().GetResult();
-                    } while (!combinedToken.Token.IsCancellationRequested);
+                        Task.Delay(100, linkedCts.Token).GetAwaiter().GetResult();
+                    } while (!linkedCts.IsCancellationRequested);
                 }
                 catch (TaskCanceledException)
                 {
                 }
+                catch (Exception e)
+                {
+                    Log.Error(e, "Progress monitor thread failed");
+                }
             });
             monitor.Start();
-            await Dumper.DumpAsync(settings.OutputDir).WaitAsync(Cts.Token);
-            await threadCts.CancelAsync();
-            await Task.Run(() => monitor.Join(100), Cts.Token);
+            try
+            {
+                await dumper.DumpAsync(settings.OutputDir).WaitAsync(dumpCts.Token);
+            }
+            finally
+            {
+                await threadCts.CancelAsync();
+                await Task.Run(() => monitor.Join(100), Cts.Token);
+            }
         }
         catch (OperationCanceledException e)
         {
@@ -354,7 +374,13 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
             StepTitle = "Failed to dump the disc";
             StepSubtitle = e.Message;
             LastOperationSuccess = false;
-            await Cts.CancelAsync();
+            await dumpCts.CancelAsync();
+        }
+        finally
+        {
+            scanLock.Release();
+            linkedCts.Dispose();
+            threadCts.Dispose();
         }
 
         ResetTaskbarProgress();
@@ -363,17 +389,17 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
         DumperIsReady = false;
         FoundDisc = false;
         await Task.Yield();
-        if (Cts.IsCancellationRequested
+        if (dumpCts.IsCancellationRequested
             || !LastOperationSuccess
             || LastOperationWarning)
             return;
 
-        Success = Dumper.ValidationStatus is not false && Dumper.BrokenFiles.Count is 0;
+        Success = dumper.ValidationStatus is not false && dumper.BrokenFiles.Count is 0;
         if (Success is false)
         {
             StepTitle = "Dump is not valid";
-            if (Dumper.BrokenFiles.Count > 0)
-                StepSubtitle = $"{Dumper.BrokenFiles.Count} invalid file{(Dumper.BrokenFiles.Count is 1 ? "" : "s")}";
+            if (dumper.BrokenFiles.Count > 0)
+                StepSubtitle = $"{dumper.BrokenFiles.Count} invalid file{(dumper.BrokenFiles.Count is 1 ? "" : "s")}";
         }
         else
         {
@@ -389,7 +415,7 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
     
     public void Dispose()
     {
-        Cts.Dispose();
+        CancelCurrentOperation();
         Dumper?.Dispose();
         OnDisposePlatform();
     }

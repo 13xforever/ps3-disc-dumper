@@ -69,7 +69,7 @@ public partial class MainWindow
             if ((vol.dbcv_unitmask & driveId) is 0)
                 return;
 
-            vm.Cts.Cancel();
+            vm.CancelCurrentOperation();
             Dispatcher.UIThread.Post(() => vm.ResetViewModelCommand.Execute(null));
         }
     }

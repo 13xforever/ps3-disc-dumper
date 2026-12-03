@@ -69,7 +69,7 @@ public partial class MainWindow : Window
             return;
         
         if (vm.CurrentPage is MainViewModel mvm)
-            mvm.Cts.Cancel();
+            mvm.CancelCurrentOperation();
         
         vm.Dispose();
     }

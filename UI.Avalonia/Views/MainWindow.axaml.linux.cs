@@ -135,7 +135,7 @@ public partial class MainWindow
                         && spd == $"/dev/{opticalDriveList[0]}")
                     {
                         Log.Debug($"Received {operationValue} event with optical disc object, trying to reset the state… ({nameof(vm.DumpingInProgress)}: {vm.DumpingInProgress}, {nameof(vm.FoundDisc)}: {vm.FoundDisc}, {nameof(vm.DumperIsReady)}: {vm.DumperIsReady})");
-                        vm.Cts.Cancel();
+                        vm.CancelCurrentOperation();
                         vm.ResetViewModelCommand.Execute(null);
                     }
                 }, DispatcherPriority.Background);
@@ -168,7 +168,7 @@ public partial class MainWindow
                     && spd == $"/dev/{deviceName}")
                 {
                     Log.Debug($"Received InterfaceRemoved signal with optical disc object, trying to reset the state… ({nameof(vm.DumpingInProgress)}: {vm.DumpingInProgress}, {nameof(vm.FoundDisc)}: {vm.FoundDisc}, {nameof(vm.DumperIsReady)}: {vm.DumperIsReady})");
-                    vm.Cts.Cancel();
+                    vm.CancelCurrentOperation();
                     vm.ResetViewModelCommand.Execute(null);
                 }
             }, DispatcherPriority.Background);
