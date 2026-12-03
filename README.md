@@ -35,17 +35,17 @@ Windows 11
   <img alt="Screenshot running on Windows 11" src="./screenshots/windows11-dark.png">
 </picture>
 
-Fedora 39
+Fedora 45 KDE
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./screenshots/fedora-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="./screenshots/fedora-light.png">
-  <img alt="Screenshot running on Fedora 38" src="./screenshots/fedora-dark.png">
+  <img alt="Screenshot running on Fedora 45" src="./screenshots/fedora-dark.png">
 </picture>
 
 Building
 ========
 * To compile the solution, you will need to have [.NET 11.0 SDK](https://www.microsoft.com/net/download) installed on your machine.
-* It is recommended to use [JetBrains Raider](https://www.jetbrains.com/rider/), [Visual Studio](https://visualstudio.microsoft.com/), or [VS Code](https://code.visualstudio.com/) for development.
+* It is recommended to use [JetBrains Rider](https://www.jetbrains.com/rider/), [Visual Studio](https://visualstudio.microsoft.com/), or [VS Code](https://code.visualstudio.com/) for development.
   * On Linux select the Linux configuration to prevent various issues due to Windows-specific dependencies.
   * You can build for both Windows and Linux on Windows (you can test Linux build with WSL2 or with a Linux VM).
