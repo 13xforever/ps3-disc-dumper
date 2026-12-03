@@ -385,11 +385,18 @@ public sealed class Dumper : IDisposable
         List<DiscInfo.DiscInfo> discInfoList = [];
         foreach (var discKeyInfo in keyInfo.AllMatchingKeys.Where(ki => ki.KeyType is KeyType.Ird))
         {
-            var ird = IrdParser.Parse(await File.ReadAllBytesAsync(discKeyInfo.FullPath, cancellationToken).ConfigureAwait(false));
-            if (!string.Equals(discInfo.DiscVersion, ird.GameVersion))
-                continue;
+            try
+            {
+                var ird = IrdParser.Parse(await File.ReadAllBytesAsync(discKeyInfo.FullPath, cancellationToken).ConfigureAwait(false));
+                if (!string.Equals(discInfo.DiscVersion, ird.GameVersion))
+                    continue;
 
-            discInfoList.Add(await ird.ToDiscInfoAsync(cancellationToken).ConfigureAwait(false));
+                discInfoList.Add(await ird.ToDiscInfoAsync(cancellationToken).ConfigureAwait(false));
+            }
+            catch (Exception e)
+            {
+                Log.Warn(e, $"Failed to parse IRD file from '{discKeyInfo.FullPath}'");
+            }
         }
         return discInfoList;
     }

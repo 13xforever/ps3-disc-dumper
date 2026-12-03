@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using IrdLibraryClient;
 using IrdLibraryClient.IrdFormat;
+using IrdLibraryClient.Utils;
 
 namespace Ps3DiscDumper.DiscKeyProviders;
 
@@ -91,7 +92,7 @@ public class IrdProvider : IDiscKeyProvider
                 {
                     Log.Debug($"Trying to download {irdName} from {client.BaseUri.Host}...");
                     if (await client.DownloadAsync(irdName, discKeyCachePath, cancellationToken).ConfigureAwait(false) is {} ird)
-                        result.Add(new(ird.Data1, true, Path.Combine(discKeyCachePath, irdName), KeyType.Ird, ird.Crc32.ToString("x8")));
+                        result.Add(new(ird.Data1, true, Path.Combine(discKeyCachePath, irdName.SanitizeFilename()), KeyType.Ird, ird.Crc32.ToString("x8")));
                     knownFilenames.Add(irdName);
                 }
                 catch (Exception e)

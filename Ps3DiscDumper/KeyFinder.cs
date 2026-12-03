@@ -126,10 +126,11 @@ public partial class KeyFinder
     private static List<(string path, string? name)> EnumeratePhysicalDevicesMacOs()
     {
         List<(string path, string? name)> physicalDrives = [];
+        IntPtr iterator = IntPtr.Zero;
         try
         {
             var matching = IOKit.IOServiceMatching(IOKit.BdMediaClass);
-            var result = IOKit.IOServiceGetMatchingServices(IOKit.MasterPortDefault, matching, out var iterator);
+            var result = IOKit.IOServiceGetMatchingServices(IOKit.MasterPortDefault, matching, out iterator);
             if (result is not CoreFoundation.KernSuccess)
             {
                 Log.Error($"Failed to enumerate blu-ray drives: {result}");
@@ -152,6 +153,7 @@ public partial class KeyFinder
                         var bsdName = Encoding.ASCII.GetString(bsdNameBuf[..len]);
                         physicalDrives.Add(($"/dev/r{bsdName}", null));
                     }
+                    CoreFoundation.CFRelease(cfBsdName);
                 }
                 IOKit.IOObjectRelease(drive);
             }
@@ -159,6 +161,11 @@ public partial class KeyFinder
         catch (Exception e)
         {
             Log.Error(e, "Unable to enumerate physical drives");
+        }
+        finally
+        {
+            if (iterator != IntPtr.Zero)
+                IOKit.IOObjectRelease(iterator);
         }
         return physicalDrives;
     }
@@ -402,7 +409,8 @@ public partial class KeyFinder
     {
         try
         {
-            return Decrypter.DecryptSector(discKey, sector, iv).AsSpan(0, detectionBytesExpected.Length)
+            return Decrypter.DecryptSector(discKey, sector, iv)
+                .AsSpan(0, detectionBytesExpected.Length)
                 .SequenceEqual(detectionBytesExpected.AsSpan());
         }
         catch (Exception e)
@@ -411,7 +419,7 @@ public partial class KeyFinder
             Log.Error($"{nameof(discKey)} ({discKey.Length*8} bit): {discKey.ToHexString()}");
             Log.Error($"{nameof(iv)} ({iv.Length * 8} bit): {iv.ToHexString()}");
             Log.Error($"{nameof(sector)} ({sector.Length} byte): {sector.ToHexString()}");
-            throw;
+            return false;
         }
     }
 }

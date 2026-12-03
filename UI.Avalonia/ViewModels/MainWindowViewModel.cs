@@ -75,11 +75,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             if (ver is null || rel is null)
                 return;
 
-            UpdateInfo = rel;
-            UpdateIsPrerelease = rel.Prerelease;
-            FormattedUpdateInfoHeader = rel.Name ?? "";
-            FormattedUpdateInfoVersion = $"Download v{rel.TagName.TrimStart('v')}";
-            FormattedUpdateInfoBody = rel.Body ?? "";
+            Dispatcher.UIThread.Post(() =>
+            {
+                UpdateInfo = rel;
+                UpdateIsPrerelease = rel.Prerelease;
+                FormattedUpdateInfoHeader = rel.Name ?? "";
+                FormattedUpdateInfoVersion = $"Download v{rel.TagName.TrimStart('v')}";
+                FormattedUpdateInfoBody = rel.Body ?? "";
+            });
         }
         catch (Exception e)
         {

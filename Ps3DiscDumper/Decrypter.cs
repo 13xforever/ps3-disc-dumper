@@ -8,7 +8,7 @@ using Ps3DiscDumper.Utils;
 
 namespace Ps3DiscDumper;
 
-public sealed class Decrypter : Stream, IDisposable
+public sealed class Decrypter : Stream
 {
     private static readonly byte[] Secret = "380bcf0b53455b3c7817ab4fa3ba90ed".ToByteArray();
     private static readonly byte[] IV = "69474772af6fdab342743aefaa186287".ToByteArray();
@@ -203,7 +203,17 @@ public sealed class Decrypter : Stream, IDisposable
         return result;
     }
 
-    void IDisposable.Dispose() { md5.Dispose(); }
+    protected sealed override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            md5.Dispose();
+            sha1.Dispose();
+            sha256.Dispose();
+            aes.Dispose();
+        }
+        base.Dispose(disposing);
+    }
 
     public override long Seek(long offset, SeekOrigin origin) => throw new NotImplementedException();
     public override void Flush() => throw new NotImplementedException();

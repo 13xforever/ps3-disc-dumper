@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using IrdLibraryClient.Compression;
+using IrdLibraryClient.Utils;
 
 namespace IrdLibraryClient;
 
@@ -59,7 +60,7 @@ public partial class IrdClientFlexby420: IrdClient
     protected override string GetDownloadLink(string irdFilename)
     {
         var builder = new UriBuilder(BaseDownloadUri);
-        builder.Path = Path.Combine(builder.Path, irdFilename);
+        builder.Path = Path.Combine(builder.Path, irdFilename.SanitizeFilename());
         return builder.ToString();
     }
 }

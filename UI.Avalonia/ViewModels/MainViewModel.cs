@@ -202,7 +202,7 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
                     settings.IrdDir,
                     discInfo,
                     Cts.Token
-                ).WaitAsync(Cts.Token).ConfigureAwait(false);
+                ).WaitAsync(Cts.Token).ConfigureAwait(true);
                 LastSelectedPhysicalDevice = discKeyInfo.SelectedPhysicalDevice;
             }
             catch (OperationCanceledException)
@@ -308,7 +308,7 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
                     var cnt = 0;
                     do
                     {
-                        if (Dumper.TotalSectors > 0 && !Cts.IsCancellationRequested)
+                        if (Dumper.TotalSectors > 0 && Dumper.TotalFileSectors > 0 && !Cts.IsCancellationRequested)
                         {
                             //Progress = (int)(dumper.CurrentSector * 10000L / dumper.TotalSectors);
                             //ProgressInfo = $"Sector data {(dumper.CurrentSector * dumper.SectorSize).AsStorageUnit()} of {(dumper.TotalSectors * dumper.SectorSize).AsStorageUnit()} / File {dumper.CurrentFileNumber} of {dumper.TotalFileCount}";
@@ -337,9 +337,9 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
                 }
             });
             monitor.Start();
-            await Dumper.DumpAsync(settings.OutputDir).WaitAsync(Cts.Token).ConfigureAwait(false);
-            await threadCts.CancelAsync().ConfigureAwait(false);
-            monitor.Join(100);
+            await Dumper.DumpAsync(settings.OutputDir).WaitAsync(Cts.Token);
+            await threadCts.CancelAsync();
+            await Task.Run(() => monitor.Join(100), Cts.Token);
         }
         catch (OperationCanceledException e)
         {
@@ -354,7 +354,7 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
             StepTitle = "Failed to dump the disc";
             StepSubtitle = e.Message;
             LastOperationSuccess = false;
-            await Cts.CancelAsync().ConfigureAwait(false);
+            await Cts.CancelAsync();
         }
 
         ResetTaskbarProgress();
@@ -373,7 +373,7 @@ public sealed partial class MainViewModel(SettingsViewModel settings) : ViewMode
         {
             StepTitle = "Dump is not valid";
             if (Dumper.BrokenFiles.Count > 0)
-                StepSubtitle = $"{Dumper.BrokenFiles.Count} invalid file{(Dumper.BrokenFiles.Count == 1 ? "" : "s")}";
+                StepSubtitle = $"{Dumper.BrokenFiles.Count} invalid file{(Dumper.BrokenFiles.Count is 1 ? "" : "s")}";
         }
         else
         {

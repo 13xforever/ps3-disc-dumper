@@ -134,7 +134,7 @@ public partial class SettingsViewModel: ViewModelBase
             })
             return;
         
-        var curDir = await sp.TryGetFolderFromPathAsync(curSelectedPath).ConfigureAwait(false);
+        var curDir = await sp.TryGetFolderFromPathAsync(curSelectedPath).ConfigureAwait(true);
         var result = await sp.OpenFolderPickerAsync(new()
         {
             SuggestedStartLocation = curDir,
