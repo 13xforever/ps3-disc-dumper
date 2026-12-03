@@ -8,22 +8,23 @@ using Ps3DiscDumper.Utils;
 
 namespace Ps3DiscDumper;
 
-public class Decrypter : Stream, IDisposable
+public sealed class Decrypter : Stream
 {
     private static readonly byte[] Secret = "380bcf0b53455b3c7817ab4fa3ba90ed".ToByteArray();
     private static readonly byte[] IV = "69474772af6fdab342743aefaa186287".ToByteArray();
 
-    private Stream inputStream;
-    private Stream discStream;
-    private byte[] decryptionKey;
+    private readonly Stream inputStream;
+    private readonly Stream discStream;
+    private readonly byte[] decryptionKey;
     private readonly int sectorSize;
     private readonly MD5 md5;
     private readonly SHA1 sha1;
     private readonly SHA256 sha256;
     private readonly Aes aes;
-    private byte[] bufferedSector, tmpSector;
-    private Dictionary<string, string> hashes = new(3);
+    private readonly byte[] bufferedSector;
+    private readonly Dictionary<string, string> hashes = new(3);
     private readonly List<(int start, int end)> unprotectedSectorRanges;
+    private byte[] tmpSector;
 
     public static byte[] DecryptDiscKey(byte[] data1)
     {
@@ -45,33 +46,31 @@ public class Decrypter : Stream, IDisposable
         return transform.TransformFinalBlock(data1, 0, data1.Length);
     }
 
-    public static byte[] GetSectorIV(long sectorNumber)
+    public static void GenerateSectorIV(long sectorNumber, Span<byte> iv)
     {
-        var result = new byte[16];
+        if (iv.Length is not 16)
+            throw new ArgumentException($"The size of {nameof(iv)} must be 16 bytes");
+        
         for (var i = 15; i > 7; i--)
         {
-            result[i] = (byte)(sectorNumber & 0xFF);
+            iv[i] = (byte)(sectorNumber & 0xFF);
             sectorNumber >>= 8;
         }
-        return result;
     }
 
-    public static byte[] DecryptSector(byte[] decryptionKey, byte[] sector, byte[] sectorIV)
+    public static byte[] DecryptSector(byte[] decryptionKey, byte[] sector, byte[] iv)
     {
         using var aes = Aes.Create();
         aes.Mode = CipherMode.CBC;
         aes.Padding = PaddingMode.None;
-        using var aesTransform = aes.CreateDecryptor(decryptionKey, sectorIV);
+        using var aesTransform = aes.CreateDecryptor(decryptionKey, iv);
         return aesTransform.TransformFinalBlock(sector, 0, sector.Length);
     }
 
     public Decrypter(Stream fileStream, Stream discStream, byte[] decryptionKey, long startSector, int sectorSize, List<(int start, int end)> unprotectedSectorRanges)
     {
-        if (fileStream == null)
-            throw new ArgumentNullException(nameof(fileStream));
-
-        if (decryptionKey == null)
-            throw new ArgumentNullException(nameof(decryptionKey));
+        ArgumentNullException.ThrowIfNull(fileStream);
+        ArgumentNullException.ThrowIfNull(decryptionKey);
 
         if (decryptionKey.Length != 128 / 8 && decryptionKey.Length != 256 / 8)
             throw new ArgumentException($"Unsupported decryption key size of {decryptionKey.Length * 8} bits. Expected 128 or 256 bit key");
@@ -79,10 +78,10 @@ public class Decrypter : Stream, IDisposable
         if (!fileStream.CanRead)
             throw new ArgumentException("Input stream should be readable", nameof(fileStream));
 
-        if (discStream == null)
+        if (discStream is null)
             throw new ArgumentException("Physical device is needed for proper decryption");
 
-        if (sectorSize == 0)
+        if (sectorSize is 0)
             throw new ArgumentException("Sector size cannot be 0", nameof(sectorSize));
 
         inputStream = fileStream;
@@ -129,26 +128,28 @@ public class Decrypter : Stream, IDisposable
             return resultCount;
 
         int readCount;
+        var iv = new byte[16];
         do
         {
-            readCount = inputStream.ReadExact(tmpSector, 0, sectorSize);
+            readCount = inputStream.TryToReadExactly(tmpSector, 0, sectorSize);
             if (readCount < sectorSize)
                 Array.Clear(tmpSector, readCount, sectorSize - readCount);
             var decryptedSector = tmpSector;
             if (IsEncrypted(SectorPosition))
             {
                 WasEncrypted = true;
-                if (readCount % 16 != 0)
+                if (readCount % 16 is not 0)
                 {
                     Log.Debug($"Block has only {(readCount % 16) * 8} bits of data, reading raw sector...");
                     discStream.Seek(SectorPosition * sectorSize, SeekOrigin.Begin);
                     var newTmpSector = new byte[sectorSize];
                     discStream.ReadExactly(newTmpSector, 0, sectorSize);
-                    if (!newTmpSector.Take(readCount).SequenceEqual(tmpSector.Take(readCount)))
+                    if (!newTmpSector.AsSpan(0, readCount).SequenceEqual(tmpSector.AsSpan(0, readCount)))
                         Log.Warn($"Filesystem data and raw data do not match for sector 0x{SectorPosition:x8}");
                     tmpSector = newTmpSector;
                 }
-                using var aesTransform = aes.CreateDecryptor(decryptionKey, GetSectorIV(SectorPosition));
+                GenerateSectorIV(SectorPosition, iv);
+                using var aesTransform = aes.CreateDecryptor(decryptionKey, iv);
                 decryptedSector = aesTransform.TransformFinalBlock(tmpSector, 0, sectorSize);
             }
             else
@@ -159,9 +160,9 @@ public class Decrypter : Stream, IDisposable
                 sha1.TransformBlock(decryptedSector, 0, readCount, buffer, offset);
                 sha256.TransformBlock(decryptedSector, 0, readCount, buffer, offset);
                 offset += readCount;
-                count -= readCount;
                 resultCount += readCount;
                 Position += readCount;
+                count -= readCount;
                 SectorPosition++;
                 FileSector++;
             }
@@ -172,9 +173,9 @@ public class Decrypter : Stream, IDisposable
                 sha1.TransformBlock(decryptedSector, 0, count, buffer, offset);
                 sha256.TransformBlock(decryptedSector, 0, count, buffer, offset);
                 offset += count;
-                count = 0;
                 resultCount += count;
                 Position += count;
+                count = 0;
             }
         } while (count > 0 && readCount == sectorSize);
         return resultCount;
@@ -182,15 +183,15 @@ public class Decrypter : Stream, IDisposable
 
     public Dictionary<string, string> GetHashes()
     {
-        if (hashes.Count == 0)
-        {
-            md5.TransformFinalBlock(tmpSector, 0, 0);
-            sha1.TransformFinalBlock(tmpSector, 0, 0);
-            sha256.TransformFinalBlock(tmpSector, 0, 0);
-            hashes["MD5"] = md5.Hash.ToHexString();
-            hashes["SHA1"] = sha1.Hash.ToHexString();
-            hashes["SHA256"] = sha256.Hash.ToHexString();
-        }
+        if (hashes.Count > 0)
+            return hashes;
+        
+        md5.TransformFinalBlock(tmpSector, 0, 0);
+        sha1.TransformFinalBlock(tmpSector, 0, 0);
+        sha256.TransformFinalBlock(tmpSector, 0, 0);
+        hashes["MD5"] = md5.Hash!.ToHexString();
+        hashes["SHA1"] = sha1.Hash!.ToHexString();
+        hashes["SHA256"] = sha256.Hash!.ToHexString();
         return hashes;
     }
 
@@ -202,7 +203,17 @@ public class Decrypter : Stream, IDisposable
         return result;
     }
 
-    void IDisposable.Dispose() { md5?.Dispose(); }
+    protected sealed override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            md5.Dispose();
+            sha1.Dispose();
+            sha256.Dispose();
+            aes.Dispose();
+        }
+        base.Dispose(disposing);
+    }
 
     public override long Seek(long offset, SeekOrigin origin) => throw new NotImplementedException();
     public override void Flush() => throw new NotImplementedException();

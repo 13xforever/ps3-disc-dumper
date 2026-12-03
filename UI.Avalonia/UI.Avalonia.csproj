@@ -2,7 +2,6 @@
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
         <Nullable>enable</Nullable>
-        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <AssemblyName>ps3-disc-dumper</AssemblyName>
@@ -17,19 +16,19 @@
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' != 'Linux' And '$(Configuration)' != 'MacOS'">
-        <TargetFramework>net10.0-windows</TargetFramework>
+        <TargetFramework>net11.0-windows</TargetFramework>
         <RuntimeIdentifier>win-x64</RuntimeIdentifier>
         <DefineConstants>WINDOWS</DefineConstants>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'Linux'">
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
         <DefineConstants>LINUX</DefineConstants>
     </PropertyGroup>
 
     <PropertyGroup Condition="'$(Configuration)' == 'MacOS'">
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <RuntimeIdentifier>osx-arm64</RuntimeIdentifier>
         <DefineConstants>MACOS</DefineConstants>
 
@@ -54,20 +53,23 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="11.3.22" />
-        <PackageReference Include="Avalonia.Desktop" Version="11.3.22" />
-        <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.22" />
-        <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.22" />
-        <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-        <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="Avalonia.Diagnostics" Version="11.3.22" />
+        <PackageReference Include="Avalonia" Version="12.2.1" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+        <PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+        <!--Condition below is needed to remove AvaloniaUI.DiagnosticsSupport package from build output in Release configuration.-->
+        <PackageReference Condition="'$(Configuration)' == 'Debug'" Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.AspNet.WebApi.Client" Version="6.0.0" />
     </ItemGroup>
-    <ItemGroup Condition="'$(TargetFramework)'=='net10.0-windows'">
-        <PackageReference Include="TerraFX.Interop.Windows" Version="10.0.26100.6" />
+    <ItemGroup Condition="'$(TargetFramework)'=='net11.0-windows'">
+        <PackageReference Include="TerraFX.Interop.Windows" Version="10.0.28000" />
     </ItemGroup>
     <ItemGroup Condition="'$(Configuration)'=='Linux'">
-        <PackageReference Include="Tmds.DBus.Protocol" Version="0.92.0" />
+        <PackageReference Include="Avalonia.Wayland" Version="12.2.1" />
+        <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+        <PackageReference Include="Tmds.DBus.Generator" Version="0.95.3" />
+        <AdditionalFiles Include="Resources\DBus\org.freedesktop.DBus.ObjectManager.xml" Namespace="UDisks2.DBus" DBusGeneratorMode="Proxy" />
     </ItemGroup>
     <ItemGroup Condition="'$(Configuration)' == 'MacOS'">
         <PackageReference Include="Dotnet.Bundle" Version="0.9.13" />

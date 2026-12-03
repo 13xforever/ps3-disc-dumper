@@ -1,6 +1,7 @@
 ﻿using System.Text.RegularExpressions;
 using IrdLibraryClient.Compression;
 using IrdLibraryClient.IrdFormat;
+using IrdLibraryClient.Utils;
 
 namespace IrdLibraryClient;
 
@@ -50,7 +51,7 @@ public abstract class IrdClient: IIrdClient
         Ird? result = null;
         try
         {
-            var localCacheFilename = Path.Combine(localCachePath, irdName);
+            var localCacheFilename = Path.Combine(localCachePath, irdName.SanitizeFilename());
             // first we search local cache and try to load whatever data we can
             try
             {

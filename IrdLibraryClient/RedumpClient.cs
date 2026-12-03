@@ -1,4 +1,5 @@
 ﻿using IrdLibraryClient.Compression;
+using IrdLibraryClient.Utils;
 
 namespace IrdLibraryClient;
 
@@ -34,6 +35,7 @@ public class RedumpClient
             {
                 if (filename.StartsWith('"') && filename.EndsWith('"'))
                     filename = filename[1..^1];
+                filename = filename.SanitizeFilename();
                 Log.Info($"Latest redump snapshot: {filename}");
                 var localCacheFilename = Path.Combine(localCachePath, filename);
                 try

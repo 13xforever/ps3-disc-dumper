@@ -35,6 +35,10 @@ public partial class MainWindow
 
         diskArbiterThread = new(RunDiskArbiter);
         diskArbiterThread.Start();
+
+        TitleText.IsVisible = false;
+        BackButton.Margin = new(75, 0, -8, 0);
+        TitleButtons.Margin = new(0, 6, 4, 0);
     }
 
     partial void OnClosingPlatform()
@@ -144,14 +148,14 @@ public partial class MainWindow
                         {
                             CurrentPage: MainViewModel
                             {
-                                dumper: { SelectedPhysicalDevice: { Length: > 0 } spd } dumper
+                                LastSelectedPhysicalDevice: {Length:>0} spd
                             } vm
                         }
                     }
                     && spd == $"/dev/r{bsdName}")
                 {
                     Log.Debug("Cancelling dump operation");
-                    dumper.Cts.Cancel();
+                    vm.CancelCurrentOperation();
                     vm.ResetViewModelCommand.Execute(null);
                 }
             }, DispatcherPriority.Background);
