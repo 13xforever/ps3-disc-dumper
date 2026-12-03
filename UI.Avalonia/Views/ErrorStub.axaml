@@ -85,7 +85,7 @@
                     <TextBlock Classes="BodyTextBlockStyle" TextWrapping="Wrap" IsVisible="{Binding !UacIsEnabled}">
                         You are running software with Administrator privileges. Please do not disable standard security mechanisms built into operating systems, including User Account Control. 
                         <InlineUIContainer BaselineAlignment="TextBottom" >
-                            <Button Classes="Link" Height="18" AttachedToVisualTree="OnAttachedToVisualTree"
+                            <Button Classes="Link" Height="18"
                                     Command="{Binding OpenUrlCommand}" CommandParameter="{Binding UacInfoLink}">
                                 Learn more
                             </Button>
