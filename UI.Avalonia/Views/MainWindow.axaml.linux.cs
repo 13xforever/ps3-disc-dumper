@@ -74,7 +74,7 @@ public partial class MainWindow
     {
         if (n.IsCompletion)
         {
-            Log.Warn(n.Exception, "DBus error on InterfaceAdded signal");
+            Log.Warn(n.CompletionReason, "DBus error on InterfaceAdded signal");
             return;
         }
 
@@ -147,7 +147,7 @@ public partial class MainWindow
     {
         if (n.IsCompletion)
         {
-            Log.Warn(n.Exception, "DBus error on InterfaceRemoved signal");
+            Log.Warn(n.CompletionReason, "DBus error on InterfaceRemoved signal");
             return;
         }
 
